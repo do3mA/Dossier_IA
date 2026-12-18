@@ -3,6 +3,9 @@
 A command-line catalogue for architecture and interior design project records.
 Needs Java 11 or later. No libraries, no build tool.
 
+Interface - Menu Structure
+<img width="1025" height="686" alt="image" src="https://github.com/user-attachments/assets/a4181534-a19e-4f26-ad3e-02b5267972e1" />
+
 | File | Role |
 |---|---|
 | `Main.java` | Interface: menu, prompts, tables |
@@ -17,4 +20,3 @@ Needs Java 11 or later. No libraries, no build tool.
     javac *.java
     java Main          # the program (creates projects.json in this folder)
     java Tests         # the 16 automated tests (uses a temporary folder, not your data)
-
