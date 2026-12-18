@@ -4,12 +4,9 @@ import java.nio.file.*;
 import java.time.LocalDate;
 import java.util.*;
 
-/**
- * Tests.java - runs the test plan from Criterion C (T1 to T16) against the real
- * program. Menu tests feed scripted keystrokes to Main.run(); each run() starts
- * a fresh ProjectManager that reloads the JSON file, so it behaves like a
- * restart. Run with:   javac *.java   then   java Tests
- */
+// these are the T1 to T16 tests from the write up
+// every run() reloads the file so it acts like the program was restarted
+// build with: javac *.java   then run with: java Tests
 public class Tests {
 
     private static int passed = 0, failed = 0;
@@ -22,7 +19,7 @@ public class Tests {
 
         String today = LocalDate.now().toString();
 
-        // ---- SC1 Create ----
+        // ---- SC1 create ----
         String out = run(add("Villa Renovation", "John Smith", "Active", "Residential",
                              "Cabinet B, Shelf 2", "Awaiting approval") + "6\n");
         List<Project> saved = new ProjectManager(file).getAll();
@@ -38,7 +35,7 @@ public class Tests {
                saved.size() == 3 && saved.get(1).getProjectID().equals("P002")
                && saved.get(2).getProjectID().equals("P003") && saved.get(1).getNotes().isEmpty());
 
-        // ---- SC2 Search ----
+        // ---- SC2 search ----
         out = run("2\nvilla\n6\n");
         report("T3", "Search 'villa' (lower case, partial) finds both Villa projects",
                out.contains("Villa Renovation") && out.contains("Villa Garden")
@@ -52,7 +49,7 @@ public class Tests {
         report("T5", "No match gives 'No matching projects found.'; blank query asks for text",
                out.contains("No matching projects found.") && out.contains("Please enter search text."));
 
-        // ---- SC3 Update ----
+        // ---- SC3 update ----
         run("3\nP001\n\n\nArchived\n\nCabinet D, Shelf 1\n\n6\n");
         Project p1 = new ProjectManager(file).findById("P001");
         report("T6", "Update status and location; Enter keeps every other field",
@@ -65,7 +62,7 @@ public class Tests {
         report("T7", "Unknown ID 'P999' gives 'Project ID does not exist.' and changes nothing",
                out.contains("Project ID does not exist.") && Files.readString(Paths.get(file)).equals(before));
 
-        // ---- SC4 Delete ----
+        // ---- SC4 delete ----
         out = run("4\nP003\nN\n6\n");
         boolean cancelled = out.contains("Deletion cancelled.") && new ProjectManager(file).getAll().size() == 3;
         out = run("4\np003\nY\n6\n");
@@ -73,7 +70,7 @@ public class Tests {
                cancelled && out.contains("Project deleted successfully.")
                && new ProjectManager(file).findById("P003") == null);
 
-        // ---- SC5 Persistence ----
+        // ---- SC5 persistence ----
         ProjectManager m = new ProjectManager(file);
         m.addProject("M\u00fcller \"Atelier\" Gen\u00e8ve", "Zo\u00eb Dubois", "Active", "Other",
                      "Cabinet A\\B", "note, with: {braces} [brackets]");
@@ -97,7 +94,7 @@ public class Tests {
                corrupt.getLoadMessage().contains("corrupted") && backedUp
                && new ProjectManager(file).getAll().size() == 1);
 
-        // ---- SC6 Validation ----
+        // ---- SC6 validation ----
         Files.deleteIfExists(Paths.get(file));
         out = run("1\n\nHouse Extension\nClient X\nActive\nOther\nCabinet Q\n\n6\n");
         report("T12", "Blank Project Name: error shown, only that field is re-asked",
@@ -113,20 +110,20 @@ public class Tests {
         report("T14", "Invalid menu input ('9', 'abc', blank): error each time, menu stays",
                count(out, "Error: please enter a number between 1 and 6.") == 3 && out.contains("Goodbye."));
 
-        // ---- SC7 Display ----
+        // ---- SC7 display ----
         String longName = "A".repeat(60);
         run(add(longName, "Client Z", "Active", "Other", "Cabinet S", "n".repeat(40)) + "6\n");
         out = run("5\n6\n");
         int headerLen = -1; boolean aligned = true, truncated = !out.contains(longName) && out.contains("...");
         for (String line : out.split("\\R")) {
-            // the menu prompt has no newline, so the header shares a line with "Select an option: "
+            // the menu prompt has no newline so the header sits on the same line as the prompt
             if (line.contains("Storage Location")) headerLen = line.length() - line.indexOf("ID ");
             else if (line.matches("^P\\d+ .*") && headerLen > 0 && line.length() != headerLen) aligned = false;
         }
         report("T15", "Table has headers; long text truncated; every row same width as header",
                headerLen > 0 && aligned && truncated);
 
-        // ---- SC8 Efficiency ----
+        // ---- SC8 efficiency ----
         long[] t = volume(1000);
         report("T16", "1,000 records: search, save and load each under 1000 ms (search " + t[0]
                + " ms, save " + t[1] + " ms, load " + t[2] + " ms)",
@@ -139,13 +136,12 @@ public class Tests {
         if (failed > 0) System.exit(1);
     }
 
-    // ---------- helpers ----------
-
+    // builds the keystrokes for adding one project
     private static String add(String name, String client, String status, String cat, String loc, String notes) {
         return "1\n" + name + "\n" + client + "\n" + status + "\n" + cat + "\n" + loc + "\n" + notes + "\n";
     }
 
-    /** Runs the whole program on scripted input and returns everything it printed. */
+    // runs the whole program on scripted input and gives back everything it printed
     private static String run(String script) throws Exception {
         PrintStream original = System.out;
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
@@ -158,7 +154,7 @@ public class Tests {
         return buffer.toString(StandardCharsets.UTF_8);
     }
 
-    /** Returns {search ms, save ms, load ms} for n records. Search is timed once, cold (worst case). */
+    // makes n records then times save, load and search, returns {search, save, load} in ms
     private static long[] volume(int n) throws Exception {
         String f = dir.resolve("volume-" + n + ".json").toString();
         List<Project> list = new ArrayList<>();
@@ -168,12 +164,16 @@ public class Tests {
                     "Cabinet " + (i % 20) + ", Shelf " + (i % 5), "Some notes for record " + i));
         }
         PersistenceManager pm = new PersistenceManager(f);
-        long s = System.nanoTime(); pm.saveProjects(list);                    long save = (System.nanoTime() - s) / 1_000_000;
-        s = System.nanoTime(); ProjectManager m = new ProjectManager(f);      long load = (System.nanoTime() - s) / 1_000_000;
-        s = System.nanoTime(); m.search("villa active cabinet 3");            long search = (System.nanoTime() - s) / 1_000_000;
+        long s = System.nanoTime(); pm.saveProjects(list);
+        long save = (System.nanoTime() - s) / 1000000;
+        s = System.nanoTime(); ProjectManager m = new ProjectManager(f);
+        long load = (System.nanoTime() - s) / 1000000;
+        s = System.nanoTime(); m.search("villa active cabinet 3");
+        long search = (System.nanoTime() - s) / 1000000;
         return new long[] {search, save, load};
     }
 
+    // counts how many times a piece of text shows up
     private static int count(String text, String part) {
         int c = 0, i = 0;
         while ((i = text.indexOf(part, i)) >= 0) { c++; i += part.length(); }

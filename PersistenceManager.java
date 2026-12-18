@@ -5,63 +5,58 @@ import java.nio.file.*;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * PersistenceManager.java - Persistence Layer.
- * Loads and saves the JSON file. Nothing else touches the file system.
- */
+// this class does all the reading and writing of the json file
 public class PersistenceManager {
 
-    private final Path path;
-    private String loadMessage = "";
+    private Path path;
+    private String msg = "";
 
     public PersistenceManager(String filePath) {
-        this.path = Paths.get(filePath);
+        path = Paths.get(filePath);
     }
 
-    public String getLoadMessage() { return loadMessage; }
+    public String getLoadMessage() {
+        return msg;
+    }
 
-    /** Never throws: a missing or unreadable file gives an empty list. */
+    // loads the projects, never throws even if the file is missing or broken
     public List<Project> loadProjects() {
         if (!Files.exists(path)) {
-            loadMessage = "No previous data found. Starting with an empty catalogue.";
+            msg = "No previous data found. Starting with an empty catalogue.";
             return new ArrayList<>();
         }
         try {
             String content = Files.readString(path, StandardCharsets.UTF_8);
             if (content.trim().isEmpty()) {
-                loadMessage = "Data file is empty. Starting with an empty catalogue.";
+                msg = "Data file is empty. Starting with an empty catalogue.";
                 return new ArrayList<>();
             }
-            List<Project> projects = JsonUtil.fromJsonArray(content);
-            loadMessage = "Data loaded successfully (" + projects.size() + " project(s)).";
-            return projects;
+            List<Project> list = JsonUtil.fromJsonArray(content);
+            msg = "Data loaded successfully (" + list.size() + " project(s)).";
+            return list;
         } catch (IOException e) {
-            loadMessage = "Could not read " + path + " (" + e.getMessage()
-                        + "). Starting with an empty catalogue.";
+            msg = "Could not read " + path + " (" + e.getMessage() + "). Starting with an empty catalogue.";
             return new ArrayList<>();
         } catch (RuntimeException e) {
-            // Corrupted JSON: keep the bad file as a backup so the next save cannot destroy it.
+            // the json was broken so keep a copy of it, that way saving later wont lose it
             Path backup = Paths.get(path + ".corrupt");
             try {
                 Files.move(path, backup, StandardCopyOption.REPLACE_EXISTING);
-                loadMessage = "The data file is corrupted. It was kept as " + backup
-                            + ". Starting with an empty catalogue.";
-            } catch (IOException moveError) {
-                loadMessage = "The data file is corrupted and could not be backed up. "
-                            + "Starting with an empty catalogue.";
+                msg = "The data file is corrupted. It was kept as " + backup + ". Starting with an empty catalogue.";
+            } catch (IOException e2) {
+                msg = "The data file is corrupted and could not be backed up. Starting with an empty catalogue.";
             }
             return new ArrayList<>();
         }
     }
 
-    /** Writes to a temporary file first, then replaces the real file in one step. */
+    // writes to a temp file first then moves it over the real file in one go
     public void saveProjects(List<Project> projects) {
         Path temp = Paths.get(path + ".tmp");
         try {
             Files.writeString(temp, JsonUtil.toJsonArray(projects), StandardCharsets.UTF_8);
             try {
-                Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING,
-                           StandardCopyOption.ATOMIC_MOVE);
+                Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             } catch (AtomicMoveNotSupportedException e) {
                 Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING);
             }

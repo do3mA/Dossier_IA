@@ -1,40 +1,42 @@
 import java.util.List;
 import java.util.Scanner;
 
-/**
- * Main.java - User Interface Layer.
- * Shows the menu, reads and re-prompts for input, and prints tables.
- * It only talks to ProjectManager; it never touches the JSON file.
- */
 public class Main {
 
     public static void main(String[] args) {
         run(new Scanner(System.in), "projects.json");
     }
 
-    /** The whole program. Taking the Scanner and file name as parameters lets Tests.java drive it. */
+    // the whole program is in here, Tests.java calls run with fake keyboard input
     static void run(Scanner in, String file) {
-        ProjectManager manager = new ProjectManager(file);
+        ProjectManager pm = new ProjectManager(file);
 
         System.out.println("=========================================");
         System.out.println(" DOSSIER - Architecture & Interior Design");
         System.out.println(" Project Catalogue");
         System.out.println("=========================================");
-        System.out.println(manager.getLoadMessage());
+        System.out.println(pm.getLoadMessage());
 
         boolean running = true;
         while (running && in.hasNextLine()) {
             printMenu();
             String choice = in.nextLine().trim();
             try {
-                switch (choice) {
-                    case "1": addProject(in, manager); break;
-                    case "2": searchProjects(in, manager); break;
-                    case "3": updateProject(in, manager); break;
-                    case "4": deleteProject(in, manager); break;
-                    case "5": viewAll(manager); break;
-                    case "6": running = false; System.out.println("Goodbye."); break;
-                    default:  System.out.println("Error: please enter a number between 1 and 6.");
+                if (choice.equals("1")) {
+                    addProject(in, pm);
+                } else if (choice.equals("2")) {
+                    searchProjects(in, pm);
+                } else if (choice.equals("3")) {
+                    updateProject(in, pm);
+                } else if (choice.equals("4")) {
+                    deleteProject(in, pm);
+                } else if (choice.equals("5")) {
+                    viewAll(pm);
+                } else if (choice.equals("6")) {
+                    running = false;
+                    System.out.println("Goodbye.");
+                } else {
+                    System.out.println("Error: please enter a number between 1 and 6.");
                 }
             } catch (RuntimeException e) {
                 System.out.println("Error: " + e.getMessage());
@@ -53,84 +55,78 @@ public class Main {
         System.out.print("Select an option: ");
     }
 
-    // ---------- menu actions ----------
-
-    private static void addProject(Scanner in, ProjectManager manager) {
+    private static void addProject(Scanner in, ProjectManager pm) {
         System.out.println("\n--- Add New Project ---");
-        String name     = promptRequired(in, "Project Name", null);
-        String client   = promptRequired(in, "Client Name", null);
-        String status   = promptOption(in, "Status", ProjectManager.STATUSES, null);
+        // ask for each field one at a time
+        String name = promptRequired(in, "Project Name", null);
+        String client = promptRequired(in, "Client Name", null);
+        String status = promptOption(in, "Status", ProjectManager.STATUSES, null);
         String category = promptOption(in, "Category", ProjectManager.CATEGORIES, null);
         String location = promptRequired(in, "Storage Location (e.g. Cabinet B, Shelf 2)", null);
         System.out.print("Notes (optional, press Enter to skip): ");
         String notes = in.nextLine();
-
-        Project p = manager.addProject(name, client, status, category, location, notes);
+        Project p = pm.addProject(name, client, status, category, location, notes);
         System.out.println("Project " + p.getProjectID() + " added successfully.");
     }
 
-    private static void searchProjects(Scanner in, ProjectManager manager) {
+    private static void searchProjects(Scanner in, ProjectManager pm) {
         System.out.print("Enter search text (several words are allowed): ");
         String query = in.nextLine();
         if (query.trim().isEmpty()) {
             System.out.println("Please enter search text.");
             return;
         }
-        List<Project> matches = manager.search(query);
+        List<Project> matches = pm.search(query);
         if (matches.isEmpty()) System.out.println("No matching projects found.");
         else printTable(matches);
     }
 
-    private static void updateProject(Scanner in, ProjectManager manager) {
+    private static void updateProject(Scanner in, ProjectManager pm) {
         System.out.print("Enter Project ID to update: ");
-        Project target = manager.findById(in.nextLine());
-        if (target == null) {
+        Project t = pm.findById(in.nextLine());
+        if (t == null) {
             System.out.println("Project ID does not exist.");
             return;
         }
-        printDetails(target);
+        printDetails(t);
         System.out.println("Press Enter to keep the current value of a field.");
-
-        String name     = promptRequired(in, "Project Name", target.getProjectName());
-        String client   = promptRequired(in, "Client Name", target.getClientName());
-        String status   = promptOption(in, "Status", ProjectManager.STATUSES, target.getStatus());
-        String category = promptOption(in, "Category", ProjectManager.CATEGORIES, target.getCategory());
-        String location = promptRequired(in, "Storage Location", target.getStorageLocation());
+        String name = promptRequired(in, "Project Name", t.getProjectName());
+        String client = promptRequired(in, "Client Name", t.getClientName());
+        String status = promptOption(in, "Status", ProjectManager.STATUSES, t.getStatus());
+        String category = promptOption(in, "Category", ProjectManager.CATEGORIES, t.getCategory());
+        String location = promptRequired(in, "Storage Location", t.getStorageLocation());
         System.out.print("Notes (Enter = keep, - = clear): ");
         String notes = in.nextLine().trim();
-        if (notes.isEmpty()) notes = target.getNotes();
+        if (notes.isEmpty()) notes = t.getNotes();
         else if (notes.equals("-")) notes = "";
-
-        manager.updateProject(target, name, client, status, category, location, notes);
+        pm.updateProject(t, name, client, status, category, location, notes);
         System.out.println("Project successfully updated.");
     }
 
-    private static void deleteProject(Scanner in, ProjectManager manager) {
+    private static void deleteProject(Scanner in, ProjectManager pm) {
         System.out.print("Enter Project ID to delete: ");
-        Project target = manager.findById(in.nextLine());
-        if (target == null) {
+        Project t = pm.findById(in.nextLine());
+        if (t == null) {
             System.out.println("Project ID does not exist.");
             return;
         }
-        printDetails(target);
+        printDetails(t);
         System.out.print("Confirm deletion? (Y/N): ");
         if (in.nextLine().trim().equalsIgnoreCase("Y")) {
-            manager.deleteProject(target);
+            pm.deleteProject(t);
             System.out.println("Project deleted successfully.");
         } else {
             System.out.println("Deletion cancelled.");
         }
     }
 
-    private static void viewAll(ProjectManager manager) {
-        List<Project> all = manager.getAll();
+    private static void viewAll(ProjectManager pm) {
+        List<Project> all = pm.getAll();
         if (all.isEmpty()) System.out.println("No projects in the catalogue yet.");
         else printTable(all);
     }
 
-    // ---------- input helpers: re-prompt only the field that failed (SC6) ----------
-
-    /** current == null means "adding"; otherwise pressing Enter keeps the current value. */
+    // keeps asking until the field is filled in, only re-asks the one that failed
     private static String promptRequired(Scanner in, String label, String current) {
         while (true) {
             System.out.print(label + (current != null ? " [" + current + "]" : "") + ": ");
@@ -145,8 +141,7 @@ public class Main {
     private static String promptOption(Scanner in, String label, String[] options, String current) {
         String list = String.join(", ", options);
         while (true) {
-            System.out.print(label + " (" + list + ")"
-                    + (current != null ? " [" + current + "]" : "") + ": ");
+            System.out.print(label + " (" + list + ")" + (current != null ? " [" + current + "]" : "") + ": ");
             String input = in.nextLine().trim();
             if (input.isEmpty() && current != null) return current;
             String match = ProjectManager.matchOption(input, options);
@@ -155,19 +150,18 @@ public class Main {
         }
     }
 
-    // ---------- output (SC7) ----------
-
     private static void printTable(List<Project> list) {
-        String format = "%-6s %-20s %-16s %-10s %-9s %-15s %-20s %-15s%n";
-        String header = String.format(format, "ID", "Name", "Client", "Created",
+        String fmt = "%-6s %-20s %-16s %-10s %-9s %-15s %-20s %-15s%n";
+        String header = String.format(fmt, "ID", "Name", "Client", "Created",
                 "Status", "Category", "Storage Location", "Notes");
         System.out.print(header);
         System.out.println("-".repeat(header.length() - System.lineSeparator().length()));
-        for (Project p : list) {
-            System.out.printf(format, p.getProjectID(),
-                    truncate(p.getProjectName(), 20), truncate(p.getClientName(), 16),
-                    p.getCreationDate(), p.getStatus(), truncate(p.getCategory(), 15),
-                    truncate(p.getStorageLocation(), 20), truncate(p.getNotes(), 15));
+        for (int i = 0; i < list.size(); i++) {
+            Project p = list.get(i);
+            System.out.printf(fmt, p.getProjectID(),
+                    shorten(p.getProjectName(), 20), shorten(p.getClientName(), 16),
+                    p.getCreationDate(), p.getStatus(), shorten(p.getCategory(), 15),
+                    shorten(p.getStorageLocation(), 20), shorten(p.getNotes(), 15));
         }
     }
 
@@ -183,8 +177,10 @@ public class Main {
         System.out.println("  Notes:            " + p.getNotes());
     }
 
-    private static String truncate(String s, int max) {
+    // cuts a long string down so the table columns line up
+    private static String shorten(String s, int max) {
         if (s == null) return "";
-        return s.length() <= max ? s : s.substring(0, max - 3) + "...";
+        if (s.length() <= max) return s;
+        return s.substring(0, max - 3) + "...";
     }
 }
