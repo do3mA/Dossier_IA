@@ -18,4 +18,3 @@ Needs Java 11 or later. No libraries, no build tool.
     java Main          # the program (creates projects.json in this folder)
     java Tests         # the 16 automated tests (uses a temporary folder, not your data)
 
-Delete `projects.json` before recording the video so it starts with an empty catalogue.
